@@ -54,9 +54,22 @@ public class AuthController {
     public record LogoutRequest(String refreshToken) {}
 
     @PostMapping("/register")
-    public ResponseEntity<UserResponse> register(@RequestBody AuthRequest req) {
+    public ResponseEntity<LoginResponse> register(@RequestBody AuthRequest req) {
+
+        // 1) Create user
         User user = userAuthenticationService.register(req.email(), req.password());
-        return ResponseEntity.ok(new UserResponse(user.getId(), user.getEmail()));
+
+        // 2) Issue tokens (same as login)
+        String access = jwtService.generateAccessToken(user.getId(), user.getEmail());
+        String refresh = jwtService.generateRefreshToken(user.getId(), user.getEmail());
+
+        // 3) Persist refresh token
+        Instant refreshExp = Instant.now().plus(jwtProperties.refreshDays(), ChronoUnit.DAYS);
+        refreshTokenRepository.save(new RefreshToken(user.getId(), refresh, refreshExp));
+
+        return ResponseEntity.ok(
+                new LoginResponse(access, refresh, new UserResponse(user.getId(), user.getEmail()))
+        );
     }
 
     @PostMapping("/login")
@@ -95,11 +108,14 @@ public class AuthController {
             throw new IllegalArgumentException("Refresh token expired");
         }
 
-        // Parse token to get identity (and also verifies signature/expiry)
+        // ✅ ADD THIS EXACTLY HERE
+        if (!jwtService.isRefreshToken(req.refreshToken())) {
+            throw new IllegalArgumentException("Not a refresh token");
+        }
+
         UUID userId = jwtService.getUserId(req.refreshToken());
         String email = jwtService.getEmail(req.refreshToken());
 
-        // Rotate: revoke old, issue new pair
         stored.revoke();
 
         String newAccess = jwtService.generateAccessToken(userId, email);
@@ -110,6 +126,7 @@ public class AuthController {
 
         return ResponseEntity.ok(new TokenPair(newAccess, newRefresh));
     }
+
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@RequestBody LogoutRequest req) {

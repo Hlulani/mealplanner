@@ -9,10 +9,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import java.util.UUID;
-
-
 import java.io.IOException;
+import java.util.UUID;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -23,7 +21,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.jwtService = jwtService;
     }
 
-
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -32,16 +29,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
+
+        // 1. Check if the header is missing or doesn't start with Bearer
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
+        // 2. Extract the token (everything after "Bearer ")
         String token = authHeader.substring(7);
 
         try {
             String email = jwtService.getEmail(token);
 
+            // 3. If email is extracted and user is not already authenticated
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UUID userId = jwtService.getUserId(token);
 
@@ -55,11 +56,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         );
 
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+                // 4. Set the authentication in the context
                 SecurityContextHolder.getContext().setAuthentication(authentication);
 
+                // Logging for the Senior Dev to confirm success in the console
+                System.out.println("DEBUG: JWT Auth successful for user: " + email);
             }
         } catch (Exception ex) {
-            // invalid token -> request remains unauthenticated
+            // 5. If extraction fails (expired, wrong secret, etc.), we log the reason
+            System.err.println("DEBUG: JWT Auth failed. Reason: " + ex.getMessage());
             SecurityContextHolder.clearContext();
         }
 

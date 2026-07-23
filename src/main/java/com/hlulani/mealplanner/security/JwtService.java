@@ -16,6 +16,12 @@ public class JwtService {
     private final JwtProperties props;
     private final SecretKey key;
 
+    public boolean isRefreshToken(String token) {
+        Claims c = parse(token);
+        return "refresh".equals(c.get("typ", String.class));
+    }
+
+
     public JwtService(JwtProperties props) {
         this.props = props;
 
@@ -31,6 +37,7 @@ public class JwtService {
         Instant exp = now.plus(props.accessMinutes(), ChronoUnit.MINUTES);
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(email)
                 .claim("uid", userId.toString())
                 .issuedAt(Date.from(now))
@@ -47,6 +54,7 @@ public class JwtService {
                 .subject(email)
                 .claim("uid", userId.toString())
                 .claim("typ", "refresh")
+                .id(UUID.randomUUID().toString()) // 👈 add this
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(exp))
                 .signWith(key)
