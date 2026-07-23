@@ -79,6 +79,38 @@ Once running, browse to:
 - Swagger UI: http://localhost:8080/swagger-ui.html
 - OpenAPI JSON: http://localhost:8080/v3/api-docs
 
+### Trying it out in Swagger UI
+
+Most endpoints require a JWT, so you need to authenticate before calling them from Swagger:
+
+1. Open http://localhost:8080/swagger-ui.html.
+2. Expand **auth-controller** → `POST /api/v1/auth/login`, click **Try it out**, and submit with a valid email/password (see [test user](#test-user) below, or register your own via `/api/v1/auth/register`).
+3. Copy the `accessToken` from the response body.
+4. Click the **Authorize** button (top right, padlock icon), enter `Bearer <accessToken>` in the value field, and click **Authorize**.
+5. All lock icons on protected endpoints (`meal-controller`, `meal-plan-controller`) will now send that token automatically — try `GET /api/v1/meals` or `POST /api/v1/meal-plans/generate`.
+
+Access tokens are short-lived (`app.jwt.access-minutes=2` by default) — if calls start failing with 401, just log in again and re-authorize.
+
+### Test user
+
+For quick testing without registering a new account, an existing user in the local dev database has had its password reset to a known value:
+
+| Email | Password |
+|---|---|
+| `hlullyr@gmail.com` | `Password123!` |
+
+This only works against the local dev database where this reset was applied. On a fresh database, register a new user yourself via `POST /api/v1/auth/register`.
+
+### Running with the frontend
+
+An Angular/Ionic frontend lives in a sibling directory (`../mealplanner-FE`) and talks to this API at `http://localhost:8080/api/v1` (see its `environment.ts`). To run both together:
+
+1. Start this backend (Docker Compose or `./mvnw spring-boot:run`) so it's listening on port 8080.
+2. In `mealplanner-FE`, run the Angular dev server (`ng serve`), which defaults to `http://localhost:4200`.
+3. Register or log in from the app UI — it calls `/api/v1/auth/register` and `/api/v1/auth/login` directly, storing the returned tokens in `localStorage` and attaching them as a `Bearer` header on subsequent requests via an HTTP interceptor.
+
+The backend's CORS configuration (`SecurityConfig.corsConfigurationSource()`) explicitly allowlists `http://localhost:4200` (Angular) and `http://localhost:8100` (Ionic serve) as origins. If you run the frontend on a different host/port, add that origin to the list or requests will be blocked by the browser with a CORS error.
+
 ## Configuration
 
 Key properties (`application.properties`):
@@ -127,5 +159,6 @@ All endpoints are prefixed with `/api/v1`.
 ## Security notes
 
 - Stateless JWT auth via a custom `JwtAuthenticationFilter`; passwords are hashed with BCrypt.
-- CORS is currently locked to `http://localhost:8100` (the Ionic frontend origin) in `SecurityConfig` — update this for other client origins/environments.
+- CORS is currently locked to `http://localhost:4200` (Angular) and `http://localhost:8100` (Ionic) in `SecurityConfig` — add any other client origins/environments there.
+- Failed authentication (bad credentials, unknown user) currently surfaces as a generic `403 Forbidden` rather than `401 Unauthorized`, since no custom `AuthenticationEntryPoint` is configured — worth keeping in mind when debugging login failures from a frontend.
 - The `app.jwt.secret` shipped in `application.properties` is a placeholder for local development only; replace it with a securely generated secret (32+ chars) before deploying anywhere shared.

@@ -59,8 +59,8 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        // Allow the exact origin of your Ionic app
-        configuration.setAllowedOrigins(List.of("http://localhost:8100"));
+        // Allow the frontend dev server origins (Ionic + Angular)
+        configuration.setAllowedOrigins(List.of("http://localhost:8100", "http://localhost:4200"));
         // Allow all methods including OPTIONS
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         // Be very explicit about allowed headers
